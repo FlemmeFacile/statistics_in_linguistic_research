@@ -1,0 +1,617 @@
+---
+title: "Самостоятельная работа"
+subtitle: "Домашнее задание №1"
+output:
+  pdf_document:
+    latex_engine: xelatex
+    keep_tex: true
+    number_sections: true
+    toc: true
+header-includes:
+  - \usepackage{fontspec}
+  - \setmainfont{Times New Roman}
+  - \usepackage{booktabs}
+  - \usepackage{longtable}
+  - \usepackage{array}
+  - \usepackage{multirow}
+  - \usepackage{wrapfig}
+  - \usepackage{float}
+  - \usepackage{colortbl}
+  - \usepackage{pdflscape}
+  - \usepackage{tabu}
+  - \usepackage{threeparttable}
+  - \usepackage{threeparttablex}
+  - \usepackage[normalem]{ulem}
+  - \usepackage{makecell}
+  - \usepackage{xcolor}
+date: "19-09-2025"
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE)
+suppressPackageStartupMessages({
+library(ggplot2)
+library(gridExtra)
+library(dplyr)
+library(ggplot2)
+library(tidyr)
+library(vroom)
+library(knitr)
+library(kableExtra)
+options(scipen = 999)
+})
+```
+\newpage
+
+# Подготовка
+Скачиваем файл, открываем его, немного чистим.
+
+```{r, echo=TRUE}
+Eye_movement_dataset <- vroom("/Users/elenaveritas/Downloads/Eye_movement_dataset.csv", 
+  delim = ";", col_types = cols( "End Time" = col_character(),
+  .default = col_guess() ))
+#View(Eye_movement_dataset)
+```
+```{r, echo=TRUE}
+Eye_movement_dataset$`Start Time` <- iconv(Eye_movement_dataset$`Start Time`, "Windows-1251", "UTF-8")
+Eye_movement_dataset$Duration <- iconv(Eye_movement_dataset$Duration, "Windows-1251", "UTF-8")
+
+Eye_movement_dataset$`Start Time` <- as.numeric(gsub("[^0-9.]", "", Eye_movement_dataset$`Start Time`))
+Eye_movement_dataset$Duration <- as.numeric(gsub("[^0-9.]", "", Eye_movement_dataset$Duration))
+```
+        
+```{r, include=FALSE}
+eye <- Eye_movement_dataset
+#View(eye)
+```
+На всех графиках ниже присутствует:  
+1.Гистограмма: столбцы светло-голубого цвета, показывают распределение с нормировкой на плотность.  
+2.Плотность: красная линия, показывающая оценку плотности распределения.  
+3.Минимальное и максимальное значение: чёрные пунктирные вертикальные линии.  
+4.Межквартильный размах: полупрозрачный фиолетовый прямоугольник, охватывающий область между первым (q1) и третьим (q3) квартилями.  
+5.Среднее значение: ярко-красная вертикальная линия.  
+6.Медиана: оранжевая вертикальная линия.  
+7.Интервал ±1 стандартного отклонения: жёлтый полупрозрачный прямоугольник, показывающий диапазон от среднего минус SD до среднего плюс SD.  
+8.Интервал ±1 стандартной ошибки: синий полупрозрачный прямоугольник, более узкий, показывает диапазон от среднего минус SE до среднего плюс SE.  
+
+\newpage
+
+
+
+# Построить графики распределений для переменных оценки имплицитного отношения и трёх эксплицитных шкал 
+## Строим по переменной IAT_results
+Меняем разделитель, убираем NA, больше ничего не делала.
+```{r}
+eye$IAT_results <- as.numeric(gsub(",", ".", eye$IAT_results))
+```
+
+```{r}
+eye_clean <- data.frame(b = eye$IAT_results[!is.na(eye$IAT_results)])
+
+b <- eye_clean$b
+
+mn  <- min(b)
+mx  <- max(b)
+q1  <- quantile(b, 0.25)
+q3  <- quantile(b, 0.75)
+m   <- mean(b)
+med <- median(b)
+sdv <- sd(b)
+se  <- sdv / sqrt(length(b))
+
+d <- density(b)
+ymax <- max(d$y)
+
+n <- length(b)
+bin <- ceiling(1 + log2(n))
+
+iqr_iat <- q3 - q1
+variance_iat <- sdv^2
+
+
+b_iat <- b
+m_iat <- m
+med_iat <- med
+
+mn_iat  <- mn
+mx_iat  <- mx
+q1_iat  <- q1
+q3_iat  <- q3
+sdv_iat <- sdv
+se_iat  <- se
+
+```
+
+```{r, include=FALSE}
+p <- ggplot(eye_clean, aes(x = b)) +
+  # Гистограмма (нормированная на плотность)
+  geom_histogram(aes(y = ..density..), bins = bin,
+                 fill = "lightblue", color = "black") +
+  
+  # Плотность
+  geom_density(linewidth = 1, color = "red")  +
+  
+  # Min и Max — чёрные пунктирные линии
+  geom_vline(xintercept = c(mn, mx), color = "black", linetype = "dashed")  +
+  
+  # IQR — фиолетовая полупрозрачная область + линии
+  annotate("rect", xmin = q1, xmax = q3, ymin = 0, ymax = ymax,
+           fill = "purple", alpha = 0.1) +
+  geom_vline(xintercept = c(q1, q3), color = "purple", linewidth = 0.5)  +
+  
+  # Среднее — красная линия
+  geom_vline(xintercept = m, color = "red", linewidth = 0.8) +
+  
+  # Медиана — оранжевая линия
+  geom_vline(xintercept = med, color = "orange", linewidth = 0.8)  +
+  
+  # ±1 SD — жёлтая полупрозрачная область
+  annotate("rect", xmin = m - sdv, xmax = m + sdv, ymin = 0, ymax = ymax,
+           fill = "yellow", alpha = 0.2)  +
+  
+  # ±1 SE — синяя полупрозрачная область
+  annotate("rect", xmin = m - se, xmax = m + se, ymin = 0, ymax = ymax,
+           fill = "blue", alpha = 0.3)  +
+  
+  # Подписи
+  labs(x = "IAT Results", y = "Density") +
+  
+  # Тема 
+  theme_minimal()
+```
+
+```{r}
+print(p)
+```
+
+## Строим по переменной EXP_general 
+.
+Убираем также Nа. Почему-то в numbers эти колонки загружаются с запятой, а тут без. Поэтому я ручками поставила их.
+
+```{r}
+
+```
+
+
+```{r}
+eye_clean <- data.frame(b = eye$EXP_general[!is.na(eye$EXP_general)])
+
+eye_clean$b <- sub("^(.)(.*)$", "\\1.\\2", as.character(eye_clean$b))
+eye_clean$b <- as.numeric(eye_clean$b)
+
+
+b <- eye_clean$b
+
+
+mn  <- min(b)
+mx  <- max(b)
+q1  <- quantile(b, 0.25)
+q3  <- quantile(b, 0.75)
+m   <- mean(b)
+med <- median(b)
+sdv <- sd(b)
+se  <- sdv / sqrt(length(b))
+
+d <- density(b)
+ymax <- max(d$y)
+
+n <- length(b)
+bin <- ceiling(1 + log2(n))
+
+iqr_exp_g <- q3 - q1
+variance_exp_g <- sdv^2
+
+b_exp_g <- b
+m_exp_g <- m
+med_exp_g <- med
+
+
+mn_exp_g  <- mn
+mx_exp_g   <- mx
+q1_exp_g   <- q1
+q3_exp_g   <- q3
+sdv_exp_g  <- sdv
+se_exp_g   <- se
+```
+
+
+```{r, echo=FALSE, fig.width=15}
+p5 <- ggplot(eye_clean, aes(x = b)) +
+  geom_histogram(aes(y = ..density..), bins = bin,
+                 fill = "lightblue", color = "black") +
+  geom_density(linewidth = 1, color = "red")  +
+  geom_vline(xintercept = c(mn, mx), color = "black", linetype = "dashed")  +
+  annotate("rect", xmin = q1, xmax = q3, ymin = 0, ymax = ymax,
+           fill = "purple", alpha = 0.1) +
+  geom_vline(xintercept = c(q1, q3), color = "purple", linewidth = 0.5)  +
+  geom_vline(xintercept = m, color = "red", linewidth = 0.8) +
+  geom_vline(xintercept = med, color = "orange", linewidth = 0.8)  +
+  annotate("rect", xmin = m - sdv, xmax = m + sdv, ymin = 0, ymax = ymax,
+           fill = "yellow", alpha = 0.2)  +
+  annotate("rect", xmin = m - se, xmax = m + se, ymin = 0, ymax = ymax,
+           fill = "blue", alpha = 0.3)  +
+  labs(x = "EXP_general", y = "Density") 
+
+print(p5)
+```
+
+## Строим по переменной EXP_consp
+
+Тут ситуация анологичная.
+
+```{r, echo=FALSE, fig.width=15}
+eye_clean <- data.frame(b = eye$EXP_consp[!is.na(eye$EXP_consp)])
+eye_clean$b <- sub("^(.)(.*)$", "\\1.\\2", as.character(eye_clean$b))
+eye_clean$b <- as.numeric(eye_clean$b)
+
+b <- eye_clean$b
+uni <- unique(eye_clean$b)
+mn  <- min(b)
+mx  <- max(b)
+q1  <- quantile(b, 0.25)
+q3  <- quantile(b, 0.75)
+m   <- mean(b)
+med <- median(b)
+sdv <- sd(b)
+se  <- sdv / sqrt(length(b))
+
+d <- density(b)
+ymax <- max(d$y)
+
+n <- length(b)
+bin <- ceiling(1 + log2(n))
+
+iqr_exp_c <- q3 - q1
+variance_exp_c <- sdv^2
+
+b_exp_c <- b
+m_exp_c <- m
+med_exp_c <- med
+
+
+mn_exp_c  <- mn
+mx_exp_c   <- mx
+q1_exp_c   <- q1
+q3_exp_c   <- q3
+sdv_exp_c  <- sdv
+se_exp_c   <- se
+
+
+p9 <- ggplot(eye_clean, aes(x = b)) +
+  geom_histogram(aes(y = ..density..), bins = bin,
+                 fill = "lightblue", color = "black") +
+  geom_density(linewidth = 1, color = "red")  +
+  geom_vline(xintercept = c(mn, mx), color = "black", linetype = "dashed")  +
+  annotate("rect", xmin = q1, xmax = q3, ymin = 0, ymax = ymax,
+           fill = "purple", alpha = 0.1) +
+  geom_vline(xintercept = c(q1, q3), color = "purple", linewidth = 0.5)  +
+  geom_vline(xintercept = m, color = "red", linewidth = 0.8) +
+  geom_vline(xintercept = med, color = "orange", linewidth = 0.8)  +
+  annotate("rect", xmin = m - sdv, xmax = m + sdv, ymin = 0, ymax = ymax,
+           fill = "yellow", alpha = 0.2)  +
+  annotate("rect", xmin = m - se, xmax = m + se, ymin = 0, ymax = ymax,
+           fill = "blue", alpha = 0.3)  +
+  labs(x = "EXP_consp", y = "Density")
+
+print(p9)
+
+
+```
+
+
+## Строим по переменной EXP_covid
+
+```{r, echo=FALSE, fig.width=15}
+eye_clean <- data.frame(b = eye$EXP_covid[!is.na(eye$EXP_covid)])
+eye_clean$b <- sub("^(.)(.*)$", "\\1.\\2", as.character(eye_clean$b))
+eye_clean$b <- as.numeric(eye_clean$b)
+
+b <- eye_clean$b
+uni <- unique(eye_clean$b)
+mn  <- min(b)
+mx  <- max(b)
+q1  <- quantile(b, 0.25)
+q3  <- quantile(b, 0.75)
+m   <- mean(b)
+med <- median(b)
+sdv <- sd(b)
+se  <- sdv / sqrt(length(b))
+
+d <- density(b)
+ymax <- max(d$y)
+
+n <- length(b)
+bin <- ceiling(1 + log2(n))
+
+iqr_exp_cv <- q3 - q1
+variance_exp_cv <- sdv^2
+
+b_exp_cv <- b
+m_exp_cv <- m
+med_exp_cv <- med
+
+mn_exp_cv  <- mn
+mx_exp_cv   <- mx
+q1_exp_cv   <- q1
+q3_exp_cv   <- q3
+sdv_exp_cv  <- sdv
+se_exp_cv   <- se
+
+
+p9 <- ggplot(eye_clean, aes(x = b)) +
+  geom_histogram(aes(y = ..density..), bins = bin,
+                 fill = "lightblue", color = "black") +
+  geom_density(linewidth = 1, color = "red")  +
+  geom_vline(xintercept = c(mn, mx), color = "black", linetype = "dashed")  +
+  annotate("rect", xmin = q1, xmax = q3, ymin = 0, ymax = ymax,
+           fill = "purple", alpha = 0.1) +
+  geom_vline(xintercept = c(q1, q3), color = "purple", linewidth = 0.5)  +
+  geom_vline(xintercept = m, color = "red", linewidth = 0.8) +
+  geom_vline(xintercept = med, color = "orange", linewidth = 0.8)  +
+  annotate("rect", xmin = m - sdv, xmax = m + sdv, ymin = 0, ymax = ymax,
+           fill = "yellow", alpha = 0.2)  +
+  annotate("rect", xmin = m - se, xmax = m + se, ymin = 0, ymax = ymax,
+           fill = "blue", alpha = 0.3)  +
+  labs(x = "EXP_covid", y = "Density")
+
+print(p9)
+
+
+```
+\newpage
+
+# Построить распределение переменной общего времени фиксаций
+## Строим для Duration
+
+Я не очень поняла что именно нужно, поэтому ниже график построенный по колонке дурэйшн. Грубо говоря смотрим на время одной фиксации в общем.  
+График выглядит странно, потому что минимальное значение 0,13, а максимальное 3976,62. 
+Судя по тому, что 3976,62 значение последней фиксации, могу предположить, что апаратура не выключилось вовремя или что-то такое.  
+По-хорошему, данные надо чистить. 
+Заметила также, что есть места, где это не последняя фиксация. И мне не очень ясна причина таких показателей. Возможно человек отвлёкся, прервался, отошёл... 
+Но так как таких значений (~1000 сек и больше) достаточно много, быть может я просто всех тонкостей проведения опыта не знаю.  
+Но чисто концептуально мне сложно представить, чтобы фиксация длилась столько. Я как-то участвовала в чём-то похожем в качестве participant'ки, но представить что время одной фиксации даже 500 секунд, мне несколько сложно.  
+
+Два графика, интервал на одном из графиков поменьше взят, чтобы поближе посмотреть, но это не сильно нам что-то даёт, конечно.  
+
+Подумала может как и в переменных exp запятая куда-то пропала или подвинулась. Но всё на месте и колонки с началом и концом не дают усомниться, что значения верные. Остаётся ещё вариант, что они закодировались в дату (в numbers часть значений из этих колонок выглядят как даты) и при переводе во всех 3 колонках что-то пошло не так...
+
+```{r}
+eye_clean_r <- data.frame(b_r = eye$Duration[!is.na(eye$Duration)])
+b_r <- eye_clean_r$b_r
+```
+
+
+```{r}
+# Статистики
+mn_r  <- min(b_r)
+mx_r  <- max(b_r)
+q1_r  <- quantile(b_r, 0.25)
+q3_r  <- quantile(b_r, 0.75)
+m_r   <- mean(b_r)
+med_r <- median(b_r)
+sdv_r <- sd(b_r)
+se_r  <- sdv_r / sqrt(length(b_r))
+
+d_r <- density(b_r)
+ymax_r <- max(d_r$y)
+
+n <- length(b)
+bin <- ceiling(1 + log2(n))
+
+iqr_r_d <- q3_r - q1_r
+variance_r_d <- sdv_r^2
+
+b_d <- b_r
+m_d <- m_r
+med_d <- med_r
+
+mn_d  <- mn_r
+mx_d   <- mx_r
+q1_d   <- q1_r
+q3_d   <- q3_r
+sdv_d  <- sdv_r
+se_d   <- se_r
+
+p_r <- ggplot(eye_clean_r, aes(x = b_r)) +
+  geom_histogram(aes(y = ..density..), bins = bin,
+                 fill = "lightblue", color = "black") +
+  geom_density(linewidth = 1, color = "red")  +
+  geom_vline(xintercept = c(mn_r, mx_r), color = "black", linetype = "dashed")  +
+  annotate("rect", xmin = q1_r, xmax = q3_r, ymin = 0, ymax = ymax_r,
+           fill = "purple", alpha = 0.1) +
+  geom_vline(xintercept = c(q1_r, q3_r), color = "purple", linewidth = 0.5)  +
+  geom_vline(xintercept = m_r, color = "red", linewidth = 0.8) +
+  geom_vline(xintercept = med_r, color = "orange", linewidth = 0.8)  +
+  annotate("rect", xmin = m_r - sdv_r, xmax = m_r + sdv_r, ymin = 0, ymax = ymax_r,
+           fill = "yellow", alpha = 0.2)  +
+  annotate("rect", xmin = m_r - se_r, xmax = m_r + se_r, ymin = 0, ymax = ymax_r,
+           fill = "blue", alpha = 0.3)  +
+  labs(x = "Duration from 0 to 300", y = "Density") +
+  theme_minimal() + coord_cartesian(xlim = c(0, 300))
+print(p_r)
+p_r1 <- ggplot(eye_clean_r, aes(x = b_r)) +
+  geom_histogram(aes(y = ..density..), bins = bin,
+                 fill = "lightblue", color = "black") +
+  geom_density(linewidth = 1, color = "red")  +
+  geom_vline(xintercept = c(mn_r, mx_r), color = "black", linetype = "dashed")  +
+  annotate("rect", xmin = q1_r, xmax = q3_r, ymin = 0, ymax = ymax_r,
+           fill = "purple", alpha = 0.1) +
+  geom_vline(xintercept = c(q1_r, q3_r), color = "purple", linewidth = 0.5)  +
+  geom_vline(xintercept = m_r, color = "red", linewidth = 0.8) +
+  geom_vline(xintercept = med_r, color = "orange", linewidth = 0.8)  +
+  annotate("rect", xmin = m_r - sdv_r, xmax = m_r + sdv_r, ymin = 0, ymax = ymax_r,
+           fill = "yellow", alpha = 0.2)  +
+  annotate("rect", xmin = m_r - se_r, xmax = m_r + se_r, ymin = 0, ymax = ymax_r,
+           fill = "blue", alpha = 0.3)  +
+  labs(x = "Duration full", y = "Density") +
+  theme_minimal() + coord_cartesian(xlim = c(0, 4000))
+print(p_r1)
+```
+```{r}
+participant_22035_data <- subset(eye, Participant == 22035)
+#View(participant_22035_data)
+```
+
+## Строим для Duration сравнение общей длительности просмотренного человеком
+
+Тут на общее время фиксации каждого участника можно посмотреть. Но это не для всего подойдёт, поскольку я не смотрела одинаковые ли они строки смотрели, но просто можно прикинуть сколько каждый человек отсмотрел всего секунд. График вроде покрасивее, чем предыдущий.
+
+```{r, include=TRUE}
+total_duration <- eye %>%
+  group_by(Participant) %>%
+  summarise(Total_Duration = sum(Duration, na.rm = TRUE))
+eye_clean_r <- data.frame(b_r = total_duration$Total_Duration)
+b_r <- eye_clean_r$b_r
+```
+
+```{r}
+mn_r  <- min(b_r)
+mx_r  <- max(b_r)
+q1_r  <- quantile(b_r, 0.25)
+q3_r  <- quantile(b_r, 0.75)
+m_r   <- mean(b_r)
+med_r <- median(b_r)
+sdv_r <- sd(b_r)
+se_r  <- sdv_r / sqrt(length(b_r))
+
+d_r <- density(b_r)
+ymax_r <- max(d_r$y)
+
+n <- length(b)
+bin <- ceiling(1 + log2(n))
+
+iqr_r_p <- q3_r - q1_r
+variance_r_p <- sdv_r^2
+
+mn_p  <- mn_r
+mx_p   <- mx_r
+q1_p   <- q1_r
+q3_p   <- q3_r
+sdv_p  <- sdv_r
+se_p   <- se_r
+
+b_p <- b_r
+m_p <- m_r
+med_p <- med_r
+
+p_r <- ggplot(eye_clean_r, aes(x = b_r)) +
+  geom_histogram(aes(y = ..density..), bins = bin,
+                 fill = "lightblue", color = "black") +
+  geom_density(linewidth = 1, color = "red")  +
+  geom_vline(xintercept = c(mn_r, mx_r), color = "black", linetype = "dashed")  +
+  annotate("rect", xmin = q1_r, xmax = q3_r, ymin = 0, ymax = ymax_r,
+           fill = "purple", alpha = 0.1) +
+  geom_vline(xintercept = c(q1_r, q3_r), color = "purple", linewidth = 0.5)  +
+  geom_vline(xintercept = m_r, color = "red", linewidth = 0.8) +
+  geom_vline(xintercept = med_r, color = "orange", linewidth = 0.8)  +
+  annotate("rect", xmin = m_r - sdv_r, xmax = m_r + sdv_r, ymin = 0, ymax = ymax_r,
+           fill = "yellow", alpha = 0.2)  +
+  annotate("rect", xmin = m_r - se_r, xmax = m_r + se_r, ymin = 0, ymax = ymax_r,
+           fill = "blue", alpha = 0.3)  +
+  labs(x = "Duration per participant", y = "Density") +
+  theme_minimal()
+print(p_r)
+```
+
+\newpage
+
+# Рассчитать меры центральных тенденций
+
+Так как они в целом расчитаны для каждой нашей переменной на графиках, пусть тут просто табличка будет. 
+
+
+```{r}
+get_mode <- function(v) {
+  uniqv <- unique(v)
+  uniqv[which.max(tabulate(match(v, uniqv)))]
+}
+
+summary_central <- data.frame( Переменная = c("IAT_results", "EXP_general", "EXP_consp", "EXP_covid", "Duration", "Total_Duration"),
+  Среднее = c(format(round(m_iat, 3), nsmall=3),
+              round(m_exp_g, 3),
+              round(m_exp_c, 3),
+              round(m_exp_cv,3),
+              round(m_d, 3),
+              round(m_p, 3)),
+  Медиана = c(round(med_iat, 3),
+              format(round(med_exp_g, 0), nsmall = 0),
+              round(med_exp_c, 0),
+              round(med_exp_cv, 0),
+              round(med_d, 0),
+              round(med_p, 3)),
+  Мода = c(format(round(get_mode(b_iat), 3),nsmall= 3),
+           round(get_mode(b_exp_g), 3),
+           round(get_mode(b_exp_c), 3),
+           round(get_mode(b_exp_cv), 3),
+           round(get_mode(b_d), 3),
+           round(get_mode(b_p), 3)))
+
+kable(summary_central, caption = "Меры центральных тенденций", format = "latex") %>%
+  kable_styling(latex_options = "hold_position")
+```
+
+
+# Рассчитать показатели разброса
+
+Теперь тоже самое для показателей разброса.  
+```{r, echo=FALSE}
+summary <- data.frame(
+  Переменная = c("IAT_results", "EXP_general", "EXP_consp", "EXP_covid", "Duration", "Total_Duration"),
+  Min = c(format(round(mn_iat, 3), nsmall = 3),
+              round(mn_exp_g, 3),
+              round(mn_exp_c, 3),
+              round(mn_exp_cv, 3),
+              round(mn_d, 3),
+              round(mn_p, 3)),
+  Max = c(format(round(mx_iat, 3), nsmall=3),
+               round(mx_exp_g, 3),
+               round(mx_exp_c, 3),
+               round(mx_exp_cv, 3),
+               round(mx_d, 3),
+               round(mx_p, 3)),
+  Q1 = c(format(round(q1_iat, 3), nsmall = 3),
+                      round(q1_exp_g, 3),
+                      round(q1_exp_c, 3),
+                      round(q1_exp_cv, 3),
+                      round(q1_d, 3),
+                      round(q1_p, 3)),
+  Q3 = c(format(round(q3_iat, 3), nsmall = 3),
+                      round(q3_exp_g, 3),
+                      round(q3_exp_c, 3),
+                      round(q3_exp_cv, 3),
+                      round(q3_d, 3),
+                      round(q3_p, 3)),
+  IQR = c(format(round(iqr_iat, 3), nsmall = 3),
+                            round(iqr_exp_g, 3),
+                            round(iqr_exp_c, 3),
+                            round(iqr_exp_cv, 3),
+                            round(iqr_r_d, 3),
+                            round(iqr_r_p, 3)),
+  St_diviation = c(format(round(sdv_iat, 3), nsmall = 3),
+                             round(sdv_exp_g, 3),
+                             round(sdv_exp_c, 3),
+                             round(sdv_exp_cv, 3),
+                             round(sdv_d, 3),
+                             round(sdv_p, 3)),
+  St_error = c(format(round(se_iat, 3), nsmall = 3),
+                         round(se_exp_g, 3),
+                         round(se_exp_c, 3),
+                         round(se_exp_cv, 3),
+                         round(se_d, 3),
+                         round(se_p, 3)),
+  VAR = c(format(round(variance_iat, 3), nsmall = 3),
+                round(variance_exp_g, 3),
+                round(variance_exp_c, 3),
+                round(variance_exp_cv, 3),
+                round(variance_r_d, 3),
+                round(variance_r_p, 3))
+)
+
+kable(summary, caption = "Показатели разброса", format = "latex") %>%
+  kable_styling(font_size = 9, latex_options = "hold_position")
+
+```
+
+
+
+Отправить на адрес: edartemenko@hse.ru
